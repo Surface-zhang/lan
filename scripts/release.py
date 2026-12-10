@@ -227,8 +227,7 @@ def write_notes(version: str, entry: dict) -> Path:
         "",
         "Windows x64。安装版按用户安装，不需要管理员权限。",
         "",
-        "各版本的新增 / 优化 / 修复 / 移除记录，见应用内"
-        "「设置 → 关于我们 → 更新内容」。",
+        "各版本的新增 / 优化 / 修复 / 移除记录，见应用内「设置 → 更新历史」。",
     ]
     notes = DIST / "_release_notes.md"
     notes.write_text("\n".join(lines), encoding="utf-8")
