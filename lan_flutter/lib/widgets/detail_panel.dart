@@ -38,29 +38,11 @@ class _DetailPanelState extends State<DetailPanel> {
       color: C.glass ? const Color(0x00FFFFFF) : C.panelAlt,
       child: g == null
           ? emptyState('选择一款游戏', icon: AppIcon.library, hint: '详情会显示在这里')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          : Stack(
               children: [
-                // 标题条：不写字，只留右侧关闭按钮（macOS 检查器同样无标题）
-                SizedBox(
-                  height: 36,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
-                    child: Row(
-                      children: [
-                        const Spacer(),
-                        _IconButton(
-                          icon: AppIcon.close,
-                          tooltip: '关闭检查器',
-                          onTap: state.deselect,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
+                // 头图贴住面板顶端，正文跟着滚动；关闭键浮在头图右上角，位置固定不动
+                Positioned.fill(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                     child: _InspectorBody(
                       key: ValueKey('${g.id}:$_more'),
                       game: g,
@@ -69,6 +51,11 @@ class _DetailPanelState extends State<DetailPanel> {
                       onToggleMore: () => setState(() => _more = !_more),
                     ),
                   ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: _CloseChip(tooltip: '关闭检查器', onTap: state.deselect),
                 ),
               ],
             ),
@@ -96,10 +83,28 @@ class _InspectorBody extends StatelessWidget {
     return ts.length >= 10 ? ts.substring(0, 10) : ts;
   }
 
+  String get _installPath {
+    final dir = game.installDir;
+    return dir.isNotEmpty ? dir : game.launchTarget;
+  }
+
   String get _locationLabel {
-    final raw =
-        game.installDir.isNotEmpty ? game.installDir : game.launchTarget;
+    final raw = _installPath;
     return raw.isEmpty ? '—' : raw;
+  }
+
+  /// 位置行点一下就跳转：目录直接打开，可执行文件定位到所在文件夹。
+  void _openLocation() => _openInExplorer(_installPath);
+
+  void _openInExplorer(String raw) {
+    if (raw.isEmpty || raw == '—') return;
+    if (File(raw).existsSync()) {
+      Process.run('explorer.exe', [File(raw).parent.path]);
+      return;
+    }
+    if (Directory(raw).existsSync()) {
+      Process.run('explorer.exe', [raw]);
+    }
   }
 
   @override
@@ -107,244 +112,179 @@ class _InspectorBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── 封面 ──
-        ClipRRect(
-          borderRadius: BorderRadius.circular(C.r10),
-          child: AspectRatio(
-            aspectRatio: 2.14,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (game.coverPath.isNotEmpty &&
-                    File(game.coverPath).existsSync())
-                  Image.file(
-                    File(game.coverPath),
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => _gradient(),
-                  )
-                else
-                  _gradient(),
-                // 左侧图标压角（类似 App Store 详情）
-                if (game.iconPath.isNotEmpty &&
-                    File(game.iconPath).existsSync())
-                  Positioned(
-                    left: 10,
-                    bottom: 10,
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Image.file(
-                        File(game.iconPath),
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, _, _) => const SizedBox.expand(),
+        _Hero(game: game),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── 标题 ──
+              Text(
+                game.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: C.title,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${game.sourceLabel} · ${game.sizeLabel.isEmpty ? "体积计算中" : game.sizeLabel}',
+                style: C.footnote,
+              ),
+              const SizedBox(height: 12),
+              // ── 主操作：满宽启动键 + 三格工具条 ──
+              AppleButton(
+                label: state.launching
+                    ? '正在启动…'
+                    : state.launchError
+                    ? '启动失败，点击重试'
+                    : '启动游戏',
+                icon: AppIcon.play,
+                kind: AppleButtonKind.primary,
+                height: 38,
+                fontSize: 14.5,
+                block: true,
+                onTap: () => state.launch(game),
+              ),
+              if (state.launchMsg.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      state.launchError ? AppIcon.warning : AppIcon.check,
+                      size: 11,
+                      color: state.launchError ? C.danger : C.secondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        state.launchMsg,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: C.style(
+                          10.5,
+                          color: state.launchError ? C.danger : C.secondary,
+                          spacing: 0,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
               ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        // ── 标题 ──
-        Text(
-          game.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: C.title,
-        ),
-        const SizedBox(height: 3),
-        Text(
-          '${game.sourceLabel} · ${game.sizeLabel.isEmpty ? "体积计算中" : game.sizeLabel}',
-          style: C.footnote,
-        ),
-        const SizedBox(height: 12),
-        // ── 主操作 ──
-        AppleButton(
-          label: state.launching
-              ? '正在启动…'
-              : state.launchError
-                  ? '启动失败，点击重试'
-                  : '启动游戏',
-          icon: AppIcon.play,
-          kind: AppleButtonKind.primary,
-          height: 32,
-          block: true,
-          onTap: () => state.launch(game),
-        ),
-        if (state.launchMsg.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Icon(
-                state.launchError ? AppIcon.warning : AppIcon.check,
-                size: 11,
-                color: state.launchError ? C.danger : C.secondary,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  state.launchMsg,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: C.style(10.5,
-                      color: state.launchError ? C.danger : C.secondary,
-                      spacing: 0),
-                ),
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: AppleButton(
-                label: game.isFavorite ? '已收藏' : '收藏',
-                icon: game.isFavorite ? AppIcon.star : AppIcon.favorites,
-                height: 32,
-                fontSize: 13,
-                onTap: () => state.toggleFavorite(game),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: AppleButton(
-                label: '编辑',
-                icon: AppIcon.edit,
-                height: 32,
-                fontSize: 13,
-                onTap: () => showEditDialog(context, state, game),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: AppleButton(
-                label: '删除',
-                kind: AppleButtonKind.destructive,
-                height: 32,
-                fontSize: 13,
-                onTap: () => _confirmDelete(context, state, game),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // ── 信息分组 ──
-        _GroupLabel('信息'),
-        GroupPanel(
-          child: Column(
-            children: [
-              InfoRow('位置', _locationLabel),
-              InfoRow('启动方式',
-                  game.launchMethod == 'protocol' ? '平台协议' : '直接运行'),
-              InfoRow('安装体积',
-                  game.sizeLabel.isEmpty ? '计算中…' : game.sizeLabel),
-              InfoRow('最近启动', _launchedLabel, last: true),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        // ── 更多信息（可展开）──
-        _GroupLabel('更多'),
-        GroupPanel(
-          child: Column(
-            children: [
-              _DisclosureRow(
-                label: '更多信息',
-                open: more,
-                onTap: onToggleMore,
-              ),
-              if (more) ...[
-                hairline(indent: 12),
-                InfoRow('ID', game.id),
-                if (game.launchArgs.isNotEmpty)
-                  InfoRow('启动参数', game.launchArgs),
-                _ActionRow(
-                  icon: AppIcon.folder,
-                  label: '打开安装目录',
-                  onTap: () {
-                    final dir = game.installDir;
-                    if (dir.isNotEmpty) {
-                      Process.run('explorer.exe', [dir]);
-                    }
-                  },
-                ),
-                hairline(indent: 12),
-                // MOD 开关
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Row(
-                    children: [
-                      Icon(AppIcon.extension,
-                          size: 14,
-                          color: game.modDir.isNotEmpty
-                              ? C.accent
-                              : C.secondary),
-                      const SizedBox(width: 6),
-                      Text('MOD', style: C.style(12, color: C.label)),
-                      const Spacer(),
-                      if (game.modDir.isNotEmpty) ...[
-                        Text('已启用',
-                            style: C.style(11,
-                                weight: FontWeight.w600, color: C.accent)),
-                        const SizedBox(width: 6),
-                      ],
-                      AppleSwitch(
-                        value: game.modDir.isNotEmpty,
-                        onChanged: (v) async {
-                          if (v) {
-                            final dir = await Sidecar.pickDirectory();
-                            if (dir.isNotEmpty) {
-                              await state.setModDir(game, dir);
-                            }
-                          } else {
-                            await state.setModDir(game, '');
-                          }
-                        },
-                      ),
-                    ],
+              const SizedBox(height: 8),
+              _ActionBar(
+                tiles: [
+                  _ToolTile(
+                    icon: game.isFavorite ? AppIcon.star : AppIcon.favorites,
+                    label: game.isFavorite ? '已收藏' : '收藏',
+                    active: game.isFavorite,
+                    onTap: () => state.toggleFavorite(game),
                   ),
+                  _ToolTile(
+                    icon: AppIcon.edit,
+                    label: '编辑',
+                    onTap: () => showEditDialog(context, state, game),
+                  ),
+                  _ToolTile(
+                    icon: AppIcon.trash,
+                    label: '删除',
+                    danger: true,
+                    onTap: () => _confirmDelete(context, state, game),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // ── 信息分组（不设分组标题）──
+              GroupPanel(
+                child: Column(
+                  children: [
+                    InfoRow('位置', _locationLabel, onTap: _openLocation),
+                    InfoRow(
+                      '启动方式',
+                      game.launchMethod == 'protocol' ? '平台协议' : '直接运行',
+                    ),
+                    InfoRow(
+                      '安装体积',
+                      game.sizeLabel.isEmpty ? '计算中…' : game.sizeLabel,
+                    ),
+                    InfoRow('最近启动', _launchedLabel, last: true),
+                  ],
                 ),
-                if (game.modDir.isNotEmpty) ...[
-                  hairline(indent: 12),
-                  InfoRow('目录', game.modDir, last: true),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: AppleButton(
-                            label: '打开',
-                            icon: AppIcon.folder,
-                            height: 30,
-                            fontSize: 12.5,
-                            onTap: () {
-                              if (game.modDir.isNotEmpty) {
-                                Process.run('explorer.exe', [game.modDir]);
-                              }
-                            },
-                          ),
+              ),
+              const SizedBox(height: 12),
+              // ── 更多（可展开，不设分组标题）──
+              GroupPanel(
+                child: Column(
+                  children: [
+                    _DisclosureRow(
+                      label: '更多',
+                      open: more,
+                      onTap: onToggleMore,
+                    ),
+                    if (more) ...[
+                      hairline(indent: 12),
+                      if (game.launchArgs.isNotEmpty)
+                        InfoRow('启动参数', game.launchArgs),
+                      hairline(indent: 12),
+                      // MOD 开关
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
+                        child: Row(
+                          children: [
+                            Icon(
+                              AppIcon.extension,
+                              size: 14,
+                              color: game.modDir.isNotEmpty
+                                  ? C.accent
+                                  : C.secondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text('MOD', style: C.style(12, color: C.label)),
+                            const Spacer(),
+                            if (game.modDir.isNotEmpty) ...[
+                              Text(
+                                '已启用',
+                                style: C.style(
+                                  11,
+                                  weight: FontWeight.w600,
+                                  color: C.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            AppleSwitch(
+                              value: game.modDir.isNotEmpty,
+                              onChanged: (v) async {
+                                if (v) {
+                                  final dir = await Sidecar.pickDirectory();
+                                  if (dir.isNotEmpty) {
+                                    await state.setModDir(game, dir);
+                                  }
+                                } else {
+                                  await state.setModDir(game, '');
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (game.modDir.isNotEmpty) ...[
+                        hairline(indent: 12),
+                        // MOD 位置：点行即跳转，与上方「位置」一致
+                        InfoRow(
+                          'MOD 位置',
+                          game.modDir,
+                          onTap: () => _openInExplorer(game.modDir),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                           child: AppleButton(
-                            label: '更换',
+                            label: '更换 MOD 位置',
                             height: 30,
                             fontSize: 12.5,
+                            block: true,
                             onTap: () async {
                               final dir = await Sidecar.pickDirectory();
                               if (dir.isNotEmpty) {
@@ -354,35 +294,15 @@ class _InspectorBody extends StatelessWidget {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-              ],
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+        const SizedBox(height: 16),
       ],
-    );
-  }
-
-  Widget _gradient() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: coverGradient(game.name),
-        ),
-      ),
-      child: Center(
-        child: Text(
-          (game.name.isEmpty ? '?' : game.name[0]).toUpperCase(),
-          style: C.style(44,
-              weight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.9),
-              spacing: 0),
-        ),
-      ),
     );
   }
 
@@ -398,11 +318,7 @@ class _InspectorBody extends StatelessWidget {
           style: C.style(12.5, color: C.secondary, height: 1.45),
         ),
         actions: [
-          AppleButton(
-            label: '取消',
-            height: 32,
-            onTap: () => Navigator.pop(ctx),
-          ),
+          AppleButton(label: '取消', height: 32, onTap: () => Navigator.pop(ctx)),
           AppleButton(
             label: '删除',
             kind: AppleButtonKind.destructive,
@@ -418,16 +334,68 @@ class _InspectorBody extends StatelessWidget {
   }
 }
 
-class _GroupLabel extends StatelessWidget {
-  final String text;
-  const _GroupLabel(this.text);
+class _Hero extends StatelessWidget {
+  final Game game;
+  const _Hero({required this.game});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 6),
-      child: Text(text,
-          style: C.style(11, weight: FontWeight.w600, color: C.tertiary)),
+    final cover = game.coverPath.isNotEmpty && File(game.coverPath).existsSync()
+        ? File(game.coverPath)
+        : null;
+    // 满宽贴顶：上边两个圆角交给外层玻璃面板裁切。
+    // 封面完整可见（contain），两侧空白用主题渐变补底，不再把竖版海报裁成一条。
+    return AspectRatio(
+      aspectRatio: 1.45,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (cover != null) _backdrop() else _gradient(),
+          if (cover != null)
+            Image.file(
+              cover,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => _gradient(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 无字母的纯渐变底，用于给完整封面垫两侧空白。
+  Widget _backdrop() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: coverGradient(game.name),
+        ),
+      ),
+    );
+  }
+
+  Widget _gradient() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: coverGradient(game.name),
+        ),
+      ),
+      child: Center(
+        child: Text(
+          (game.name.isEmpty ? '?' : game.name[0]).toUpperCase(),
+          style: C.style(
+            44,
+            weight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.9),
+            spacing: 0,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -470,70 +438,18 @@ class _DisclosureRow extends StatelessWidget {
   }
 }
 
-class _ActionRow extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ActionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  State<_ActionRow> createState() => _ActionRowState();
-}
-
-class _ActionRowState extends State<_ActionRow> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: _hover ? C.hoverFill : Colors.transparent,
-            border: Border(bottom: BorderSide(color: C.separator, width: 0.8)),
-          ),
-          child: Row(
-            children: [
-              Icon(widget.icon, size: 14, color: C.secondary),
-              const SizedBox(width: 6),
-              Text(widget.label, style: C.style(12, color: C.label)),
-              const Spacer(),
-              Icon(AppIcon.more, size: 12, color: C.tertiary),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IconButton extends StatefulWidget {
-  final IconData icon;
+/// 浮在头图右上角的关闭键：半透明黑底 + 细白棱，保证在任何封面图上都看得清。
+class _CloseChip extends StatefulWidget {
   final String tooltip;
   final VoidCallback onTap;
 
-  const _IconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
+  const _CloseChip({required this.tooltip, required this.onTap});
 
   @override
-  State<_IconButton> createState() => _IconButtonState();
+  State<_CloseChip> createState() => _CloseChipState();
 }
 
-class _IconButtonState extends State<_IconButton> {
+class _CloseChipState extends State<_CloseChip> {
   bool _hover = false;
 
   @override
@@ -547,14 +463,131 @@ class _IconButtonState extends State<_IconButton> {
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
           onTap: widget.onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: C.fast,
+            curve: C.ease,
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: _hover ? C.hoverFill : Colors.transparent,
-              borderRadius: BorderRadius.circular(C.r6),
+              color: Colors.black.withValues(alpha: _hover ? 0.46 : 0.28),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.34),
+                width: 0.8,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 8,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
-            child: Icon(widget.icon, size: 15, color: C.secondary),
+            child: const Icon(AppIcon.close, size: 15, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 三格工具条：同一块底上分格，每格「图标 + 标签」竖排，选中态走强调色。
+class _ActionBar extends StatelessWidget {
+  final List<_ToolTile> tiles;
+  const _ActionBar({required this.tiles});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 48,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: C.glass ? const Color(0x59FFFFFF) : C.panelAlt,
+        borderRadius: BorderRadius.circular(C.r8),
+        border: Border.all(color: C.controlBorder, width: 0.8),
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < tiles.length; i++) ...[
+            if (i > 0) Container(width: 0.8, color: C.separator),
+            Expanded(child: tiles[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolTile extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+  final bool danger;
+
+  const _ToolTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+    this.danger = false,
+  });
+
+  @override
+  State<_ToolTile> createState() => _ToolTileState();
+}
+
+class _ToolTileState extends State<_ToolTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // 选中态用强调色；危险项平时与其他项一致，悬停才转红
+    final isDanger = widget.danger && _hover;
+    final iconColor = widget.active
+        ? C.accent
+        : isDanger
+        ? C.danger
+        : C.secondary;
+    final textColor = widget.active
+        ? C.accent
+        : isDanger
+        ? C.danger
+        : C.label;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: C.fast,
+          curve: C.ease,
+          color: _hover
+              ? (widget.danger
+                    ? C.danger.withValues(alpha: 0.10)
+                    : C.hoverFill)
+              : widget.active
+              ? C.accent.withValues(alpha: 0.07)
+              : Colors.transparent,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(widget.icon, size: 16, color: iconColor),
+              const SizedBox(height: 3),
+              Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: C.style(
+                  11,
+                  weight: widget.active ? FontWeight.w600 : FontWeight.w500,
+                  color: textColor,
+                  spacing: 0,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -571,12 +604,17 @@ class AppleDialogFrame extends StatelessWidget {
   final List<Widget> actions;
   final double width;
 
+  /// 文字密集的弹窗（更新内容 / 关于 / 检查更新）在不透明底上才读得清。
+  /// 玻璃主题的半透明 panel 留给表单类弹窗，避免背后卡片穿字。
+  final bool opaque;
+
   const AppleDialogFrame({
     super.key,
     required this.title,
     required this.content,
     required this.actions,
     this.width = 480,
+    this.opaque = false,
   });
 
   @override
@@ -590,7 +628,11 @@ class AppleDialogFrame extends StatelessWidget {
         width: width,
         constraints: BoxConstraints(maxHeight: maxH),
         decoration: BoxDecoration(
-          color: C.panel,
+          color: opaque
+              ? (C.light
+                  ? const Color(0xFFFFFFFF)
+                  : const Color(0xFF26262A))
+              : C.panel,
           borderRadius: BorderRadius.circular(C.r12),
           border: Border.all(color: C.border, width: 0.8),
           boxShadow: [
@@ -643,7 +685,10 @@ Future<void> showAddGame(BuildContext context, AppState state) {
 // ── 编辑/添加对话框 ──
 
 Future<void> showEditDialog(
-    BuildContext context, AppState state, Game? game) async {
+  BuildContext context,
+  AppState state,
+  Game? game,
+) async {
   final name = TextEditingController(text: game?.name ?? '');
   final target = TextEditingController(text: game?.launchTarget ?? '');
   final args = TextEditingController(text: game?.launchArgs ?? '');
@@ -695,8 +740,10 @@ Future<void> showEditDialog(
               const SizedBox(height: 8),
               // 已选应用回显
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: C.panelAlt,
                   borderRadius: BorderRadius.circular(C.r6),
@@ -718,9 +765,7 @@ Future<void> showEditDialog(
                         overflow: TextOverflow.ellipsis,
                         style: C.style(
                           11.5,
-                          color: target.text.isEmpty
-                              ? C.secondary
-                              : C.label,
+                          color: target.text.isEmpty ? C.secondary : C.label,
                         ),
                       ),
                     ),
@@ -737,8 +782,7 @@ Future<void> showEditDialog(
                     name.text = c.name;
                     target.text = c.launchTarget;
                     workdir.text = c.workDir;
-                    installDir =
-                        c.installDir.isNotEmpty ? c.installDir : null;
+                    installDir = c.installDir.isNotEmpty ? c.installDir : null;
                     cover.text = c.iconPath;
                     setDialog(() {});
                   },
@@ -746,55 +790,79 @@ Future<void> showEditDialog(
               ],
             ] else ...[
               _field('名称', name),
-              _field('启动目标', target, buttons: [
-                ('选取', () async {
-                  final p = await Sidecar.pickFile(kind: 'exe');
-                  if (p.isEmpty) return;
-                  target.text = p;
-                  if (name.text.isEmpty) {
-                    final base = p.split(r'\').last;
-                    name.text = base.endsWith('.exe')
-                        ? base.substring(0, base.length - 4)
-                        : base;
-                  }
-                  if (workdir.text.isEmpty) {
-                    final i = p.lastIndexOf(r'\');
-                    if (i > 0) workdir.text = p.substring(0, i);
-                  }
-                }),
-                ('目录', () async {
-                  final dir = await Sidecar.pickDirectory();
-                  if (dir.isEmpty) return;
-                  installDir = dir;
-                  final exe = await Sidecar.findMainExe(dir);
-                  if (exe.isNotEmpty) {
-                    target.text = exe;
-                    if (name.text.isEmpty) {
-                      final base = dir.endsWith(r'\')
-                          ? dir.substring(0, dir.length - 1)
-                          : dir;
-                      name.text = base.split(r'\').last;
-                    }
-                    if (workdir.text.isEmpty) {
-                      final i = exe.lastIndexOf(r'\');
-                      if (i > 0) workdir.text = exe.substring(0, i);
-                    }
-                  }
-                }),
-              ]),
+              _field(
+                '启动目标',
+                target,
+                buttons: [
+                  (
+                    '选取',
+                    () async {
+                      final p = await Sidecar.pickFile(kind: 'exe');
+                      if (p.isEmpty) return;
+                      target.text = p;
+                      if (name.text.isEmpty) {
+                        final base = p.split(r'\').last;
+                        name.text = base.endsWith('.exe')
+                            ? base.substring(0, base.length - 4)
+                            : base;
+                      }
+                      if (workdir.text.isEmpty) {
+                        final i = p.lastIndexOf(r'\');
+                        if (i > 0) workdir.text = p.substring(0, i);
+                      }
+                    },
+                  ),
+                  (
+                    '目录',
+                    () async {
+                      final dir = await Sidecar.pickDirectory();
+                      if (dir.isEmpty) return;
+                      installDir = dir;
+                      final exe = await Sidecar.findMainExe(dir);
+                      if (exe.isNotEmpty) {
+                        target.text = exe;
+                        if (name.text.isEmpty) {
+                          final base = dir.endsWith(r'\')
+                              ? dir.substring(0, dir.length - 1)
+                              : dir;
+                          name.text = base.split(r'\').last;
+                        }
+                        if (workdir.text.isEmpty) {
+                          final i = exe.lastIndexOf(r'\');
+                          if (i > 0) workdir.text = exe.substring(0, i);
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
               _field('启动参数', args),
-              _field('工作目录', workdir, buttons: [
-                ('浏览', () async {
-                  final p = await Sidecar.pickDirectory();
-                  if (p.isNotEmpty) workdir.text = p;
-                }),
-              ]),
-              _field('封面/图标', cover, buttons: [
-                ('浏览', () async {
-                  final p = await Sidecar.pickFile(kind: 'cover');
-                  if (p.isNotEmpty) cover.text = p;
-                }),
-              ]),
+              _field(
+                '工作目录',
+                workdir,
+                buttons: [
+                  (
+                    '浏览',
+                    () async {
+                      final p = await Sidecar.pickDirectory();
+                      if (p.isNotEmpty) workdir.text = p;
+                    },
+                  ),
+                ],
+              ),
+              _field(
+                '封面/图标',
+                cover,
+                buttons: [
+                  (
+                    '浏览',
+                    () async {
+                      final p = await Sidecar.pickFile(kind: 'cover');
+                      if (p.isNotEmpty) cover.text = p;
+                    },
+                  ),
+                ],
+              ),
             ],
           ],
         ),
@@ -818,7 +886,8 @@ Future<void> showEditDialog(
   if (ok != true) return;
   if (name.text.isEmpty || target.text.isEmpty) return;
 
-  final base = picked ??
+  final base =
+      picked ??
       game ??
       buildLocalGame(name.text, target.text, installDir ?? target.text);
   base.name = name.text;
@@ -867,8 +936,7 @@ class _CandidatePanel extends StatelessWidget {
           child: SizedBox(
             height: 150,
             child: GridView.builder(
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 4,
                 crossAxisSpacing: 4,
@@ -926,8 +994,8 @@ class _CandidateTileState extends State<_CandidateTile> {
             color: sel
                 ? C.accent
                 : _hover
-                    ? C.hoverFill
-                    : Colors.transparent,
+                ? C.hoverFill
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(C.r6),
           ),
           child: Row(
@@ -937,20 +1005,18 @@ class _CandidateTileState extends State<_CandidateTile> {
                 height: 20,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: sel
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : C.track,
+                  color: sel ? Colors.white.withValues(alpha: 0.22) : C.track,
                   borderRadius: BorderRadius.circular(4.5),
                 ),
                 child: Text(
-                  (widget.game.name.isEmpty
-                          ? '?'
-                          : widget.game.name[0])
+                  (widget.game.name.isEmpty ? '?' : widget.game.name[0])
                       .toUpperCase(),
-                  style: C.style(10,
-                      weight: FontWeight.w700,
-                      color: sel ? Colors.white : C.secondary,
-                      spacing: 0),
+                  style: C.style(
+                    10,
+                    weight: FontWeight.w700,
+                    color: sel ? Colors.white : C.secondary,
+                    spacing: 0,
+                  ),
                 ),
               ),
               const SizedBox(width: 7),
@@ -959,9 +1025,11 @@ class _CandidateTileState extends State<_CandidateTile> {
                   widget.game.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: C.style(12,
-                      weight: sel ? FontWeight.w600 : FontWeight.w400,
-                      color: sel ? C.onAccent : C.label),
+                  style: C.style(
+                    12,
+                    weight: sel ? FontWeight.w600 : FontWeight.w400,
+                    color: sel ? C.onAccent : C.label,
+                  ),
                 ),
               ),
               if (sel) const Icon(AppIcon.check, size: 12, color: Colors.white),
@@ -973,8 +1041,11 @@ class _CandidateTileState extends State<_CandidateTile> {
   }
 }
 
-Widget _field(String label, TextEditingController controller,
-    {List<(String, VoidCallback)>? buttons}) {
+Widget _field(
+  String label,
+  TextEditingController controller, {
+  List<(String, VoidCallback)>? buttons,
+}) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Column(
@@ -1000,14 +1071,17 @@ Widget _field(String label, TextEditingController controller,
                     decoration: const InputDecoration(
                       isCollapsed: true,
                       border: InputBorder.none,
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            for (final (text, cb) in buttons ?? const <(String, VoidCallback)>[])
+            for (final (text, cb)
+                in buttons ?? const <(String, VoidCallback)>[])
               Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: AppleButton(

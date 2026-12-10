@@ -2,27 +2,48 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app_meta.dart';
+import '../services/ui_settings.dart';
+import '../services/update_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/detail_panel.dart';
+import '../widgets/release_dialogs.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   final AppState state;
   const SettingsPage({super.key, required this.state});
 
   @override
-  Widget build(BuildContext context) {
-    final counts = <String, int>{};
-    for (final g in state.games) {
-      counts[g.sourceLabel] = (counts[g.sourceLabel] ?? 0) + 1;
-    }
+  State<SettingsPage> createState() => _SettingsPageState();
+}
 
+class _SettingsPageState extends State<SettingsPage> {
+  final TextEditingController _nexusKey = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    loadNexusApiKey().then((v) {
+      if (mounted) setState(() => _nexusKey.text = v);
+    });
+  }
+
+  @override
+  void dispose() {
+    _nexusKey.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       children: [
         Text('设置', style: C.largeTitle),
         const SizedBox(height: 2),
-        Text('游戏库、扫描来源与外观', style: C.footnote),
+        Text('游戏库与外观', style: C.footnote),
         const SizedBox(height: 18),
 
         _GroupTitle('游戏库'),
@@ -55,29 +76,6 @@ class SettingsPage extends StatelessWidget {
                 ),
                 last: true,
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-
-        _GroupTitle('扫描来源'),
-        GroupPanel(
-          child: Column(
-            children: [
-              for (final (label, desc, key) in const [
-                ('Steam', '读取注册表与 libraryfolders.vdf', 'steam'),
-                ('Epic', '读取 Epic 启动器安装清单', 'epic'),
-                ('本地', '快捷方式与注册表卸载项', 'local'),
-              ])
-                _SourceRow(
-                  label: label,
-                  desc: desc,
-                  count: counts[label] ?? 0,
-                  status: state.progress[
-                          key == 'local' ? 'local-shortcut' : key]
-                      ?.status,
-                  last: label == '本地',
-                ),
             ],
           ),
         ),
@@ -116,14 +114,98 @@ class SettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 18),
 
-        _GroupTitle('数据'),
+        _GroupTitle('MOD 数据'),
         GroupPanel(
           child: Column(
             children: [
-              InfoRow('游戏库', '%APPDATA%\\LanGameLauncher\\games.json',
-                  last: false, labelWidth: 68),
-              InfoRow('候选软件', '%APPDATA%\\LanGameLauncher\\softwares.json',
-                  last: true, labelWidth: 68),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(AppIcon.extension,
+                            size: 16, color: C.secondary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'N 网 API Key',
+                            style: C.style(13, color: C.label),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => UpdateService.openUrl(
+                              'https://www.nexusmods.com/users/myaccount?tab=api+access'),
+                          child: Text(
+                            '免费申请',
+                            style: C.style(11, color: C.accent),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '填入后，MOD 站分页可直接读取 N 网的 MOD 列表；'
+                      '密钥只保存在本机。',
+                      style: C.style(11, color: C.secondary),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 32,
+                      child: TextField(
+                        controller: _nexusKey,
+                        obscureText: true,
+                        onChanged: (v) => saveNexusApiKey(v.trim()),
+                        style: C.style(12, color: C.label),
+                        decoration: InputDecoration(
+                          hintText: '粘贴 API Key',
+                          hintStyle: C.style(12, color: C.tertiary),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(C.r6),
+                            borderSide: BorderSide(color: C.controlBorder),
+                          ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        _GroupTitle('关于'),
+        GroupPanel(
+          child: Column(
+            children: [
+              _Row(
+                icon: AppIcon.refresh,
+                title: '检查更新',
+                subtitle: '当前版本 v$kAppVersion，检查 GitHub 上的新版本',
+                trailing: AppleButton(
+                  label: '检查',
+                  height: 32,
+                  fontSize: 13,
+                  onTap: () => showUpdateCheck(context),
+                ),
+              ),
+              _Row(
+                icon: AppIcon.library,
+                title: '关于我们',
+                subtitle: '版本信息、项目主页与历次更新内容',
+                trailing: AppleButton(
+                  label: '查看',
+                  height: 32,
+                  fontSize: 13,
+                  onTap: () => showAbout(context),
+                ),
+                last: true,
+              ),
             ],
           ),
         ),
@@ -140,8 +222,10 @@ class _GroupTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 6),
-      child: Text(text,
-          style: C.style(11, weight: FontWeight.w600, color: C.tertiary)),
+      child: Text(
+        text,
+        style: C.style(11, weight: FontWeight.w600, color: C.tertiary),
+      ),
     );
   }
 }
@@ -184,71 +268,7 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            trailing!,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SourceRow extends StatelessWidget {
-  final String label;
-  final String desc;
-  final int count;
-  final String? status;
-  final bool last;
-
-  const _SourceRow({
-    required this.label,
-    required this.desc,
-    required this.count,
-    required this.status,
-    required this.last,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        border: last
-            ? null
-            : Border(bottom: BorderSide(color: C.separator, width: 0.8)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: C.accentSoft,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Text(
-              label[0],
-              style: C.style(11,
-                  weight: FontWeight.w700, color: C.accent, spacing: 0),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: C.style(13, color: C.label)),
-                const SizedBox(height: 1),
-                Text(
-                  status != null && status!.isNotEmpty ? status! : desc,
-                  style: C.style(11, color: C.secondary),
-                ),
-              ],
-            ),
-          ),
-          Text('$count 款', style: C.style(12, color: C.secondary)),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );

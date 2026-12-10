@@ -1,16 +1,22 @@
 // Lan Game Launcher — Flutter 版主界面（Apple HIG / macOS 语言）。
 // 结构：全高侧栏源列表 | 统一工具栏 + 内容 | 检查器（宽屏分栏，窄屏悬浮层）。
 
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
 
+import 'app_meta.dart';
 import 'pages/main_area.dart';
+import 'pages/mods_page.dart';
 import 'pages/settings_page.dart';
 import 'services/acrylic.dart';
+import 'services/changelog.dart';
 import 'services/ui_settings.dart';
 import 'services/window_frame.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/detail_panel.dart';
+import 'widgets/release_dialogs.dart';
 import 'widgets/sidebar.dart';
 import 'widgets/topbar.dart';
 import 'widgets/window_controls.dart';
@@ -28,6 +34,7 @@ class LanApp extends StatefulWidget {
 
 class _LanAppState extends State<LanApp> {
   final AppState _state = AppState();
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   bool? _lastDark;
 
   @override
@@ -49,7 +56,21 @@ class _LanAppState extends State<LanApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       syncWindowChrome(!C.light);
       _state.initialLoad();
+      _maybeShowWhatsNew();
     });
+  }
+
+  /// 版本变化后弹一次更新内容；首次启动也会看到这一版都做了什么。
+  /// 测试环境跳过，避免任何弹窗干扰 widget test。
+  Future<void> _maybeShowWhatsNew() async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    final seen = await loadLastSeenVersion();
+    if (seen == kAppVersion) return;
+    await saveLastSeenVersion(kAppVersion);
+    final log = await Changelog.load();
+    final ctx = _navKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    showWhatsNew(ctx, log: log, version: kAppVersion);
   }
 
   ThemeData _buildTheme() {
@@ -136,6 +157,7 @@ class _LanAppState extends State<LanApp> {
       animation: _state,
       builder: (context, _) => MaterialApp(
         title: 'lan',
+        navigatorKey: _navKey,
         debugShowCheckedModeBanner: false,
         theme: _buildTheme(),
         home: HomeShell(state: _state),
@@ -154,7 +176,9 @@ class HomeShell extends StatelessWidget {
     final collapsed = state.sidebarCollapsed || width < 1040;
     // 宽屏：检查器占一列；窄屏（如 200% DPI 缩放）：检查器悬浮在内容之上
     final overlayInspector = width < 900;
-    final showDetail = state.selected != null && state.nav != 'settings';
+    final showDetail = state.selected != null &&
+        state.nav != 'settings' &&
+        state.nav != 'mods';
 
     return Scaffold(
       body: Stack(
@@ -193,11 +217,13 @@ class HomeShell extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: LayoutBuilder(
-                                  builder: (context, box) =>
-                                      state.nav == 'settings'
-                                          ? SettingsPage(state: state)
-                                          : MainArea(
-                                              state: state, constraints: box),
+                                  builder: (context, box) => switch (state.nav) {
+                                        'settings' =>
+                                          SettingsPage(state: state),
+                                        'mods' => ModsPage(state: state),
+                                        _ => MainArea(
+                                            state: state, constraints: box),
+                                      },
                                 ),
                               ),
                               if (!overlayInspector)
@@ -386,7 +412,9 @@ class _WindowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.nav != 'settings') return TopBar(state: state);
+    if (state.nav != 'settings' && state.nav != 'mods') {
+      return TopBar(state: state);
+    }
     return SizedBox(
       height: kAppToolbarHeight,
       child: Padding(

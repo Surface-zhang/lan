@@ -617,10 +617,12 @@ class GroupPanel extends StatelessWidget {
 }
 
 /// 检查器信息行：左标签 / 右值，行间 0.8px 发丝线（Apple 标准）。
-class InfoRow extends StatelessWidget {
+/// 传入 [onTap] 时整行可点（例如路径行点一下直接跳转到该目录）。
+class InfoRow extends StatefulWidget {
   final String label;
   final String value;
   final bool last;
+  final VoidCallback? onTap;
   final Widget? trailing;
   final double labelWidth;
 
@@ -629,16 +631,27 @@ class InfoRow extends StatelessWidget {
     this.value, {
     super.key,
     this.last = false,
+    this.onTap,
     this.trailing,
     this.labelWidth = 60,
   });
 
   @override
+  State<InfoRow> createState() => _InfoRowState();
+}
+
+class _InfoRowState extends State<InfoRow> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
+    final row = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        border: last
+        color: widget.onTap != null && _hover
+            ? C.hoverFill
+            : Colors.transparent,
+        border: widget.last
             ? null
             : Border(
                 bottom: BorderSide(color: C.separator, width: 0.8),
@@ -648,22 +661,33 @@ class InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: labelWidth,
-            child: Text(label, style: C.style(12, color: C.secondary)),
+            width: widget.labelWidth,
+            child: Text(widget.label, style: C.style(12, color: C.secondary)),
           ),
           Expanded(
             child: Text(
-              value,
+              widget.value,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: C.style(12, color: C.label),
             ),
           ),
-          if (trailing != null) ...[
+          if (widget.trailing != null) ...[
             const SizedBox(width: 8),
-            trailing!,
+            widget.trailing!,
           ],
         ],
+      ),
+    );
+    if (widget.onTap == null) return row;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: row,
       ),
     );
   }

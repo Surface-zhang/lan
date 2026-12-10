@@ -89,3 +89,21 @@ Future<bool> loadSidebarCollapsed() async {
 
 Future<void> saveSidebarCollapsed(bool v) async =>
     _writeKey('sidebarCollapsed', v);
+
+/// 上次启动看到的版本号：版本变化时弹一次「更新内容」。
+Future<String> loadLastSeenVersion() async {
+  final v = _read()['lastSeenVersion'];
+  return v is String ? v : '';
+}
+
+Future<void> saveLastSeenVersion(String version) async =>
+    _writeKey('lastSeenVersion', version);
+
+/// N 网 API Key（用户自己在 nexusmods.com 申请，用于 MOD 数据直读）。
+Future<String> loadNexusApiKey() async {
+  final v = _read()['nexusApiKey'];
+  return v is String ? v : '';
+}
+
+Future<void> saveNexusApiKey(String key) async =>
+    _writeKey('nexusApiKey', key);

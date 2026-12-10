@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lan_game_launcher/main.dart';
 import 'package:lan_game_launcher/models/game.dart';
 import 'package:lan_game_launcher/pages/main_area.dart';
+import 'package:lan_game_launcher/pages/mods_page.dart';
 import 'package:lan_game_launcher/state/app_state.dart';
 import 'package:lan_game_launcher/theme.dart';
 import 'package:lan_game_launcher/widgets/detail_panel.dart';
@@ -283,7 +284,10 @@ void main() {
 
     // 设置页内容出现；搜索框/排序随 settingsMode 隐藏
     expect(find.text('添加游戏'), findsWidgets);
-    expect(find.text('扫描来源'), findsOneWidget);
+    expect(find.text('外观风格'), findsWidgets);
+    // 扫描来源与数据路径两节已移除
+    expect(find.text('扫描来源'), findsNothing);
+    expect(find.text('数据'), findsNothing);
     expect(find.text('搜索游戏…'), findsNothing);
     expect(find.text('卡片 · 库顺序'), findsNothing);
   });
@@ -464,5 +468,143 @@ void main() {
           reason: '$size 卡片压得过扁');
     }
     addTearDown(tester.view.reset);
+  });
+
+  testWidgets('检查器头图贴顶满宽，关闭键浮在图上', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final g = Game(id: 'steam:hero', name: 'Hero', source: 'steam');
+    final state = AppState()
+      ..games = [g]
+      ..everScanned = true
+      ..select(g);
+
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final panel = tester.getRect(find.byType(DetailPanel));
+    final hero = tester.getRect(find
+        .descendant(
+            of: find.byType(DetailPanel), matching: find.byType(AspectRatio))
+        .first);
+
+    // 头图不再留出标题条那 36px，且左右占满面板宽度
+    expect(hero.top, closeTo(panel.top, 1.0), reason: '头图应贴住面板顶端');
+    expect(hero.width, closeTo(panel.width, 1.0), reason: '头图应满宽');
+
+    // 关闭键仍在右上角，且落在头图范围内（视觉上压在图上）
+    final closeIcon = find.descendant(
+        of: find.byType(DetailPanel), matching: find.byIcon(AppIcon.close));
+    expect(closeIcon, findsOneWidget);
+    final chip = tester.getRect(closeIcon);
+    expect(chip.top, lessThan(hero.bottom), reason: '关闭键应压在头图上');
+    expect(chip.right, greaterThan(panel.right - 24), reason: '关闭键仍在右上角');
+  });
+
+  testWidgets('检查器信息区：无分组角标、更多改名、位置行可点、MOD 位置随开关出现',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final g = Game(
+      id: 'steam:mod',
+      name: 'Mod Game',
+      source: 'steam',
+      installDir: r'E:\SteamLibrary\Mod Game',
+      modDir: r'E:\SteamLibrary\Mod Game\mods',
+    );
+    final state = AppState()
+      ..games = [g]
+      ..everScanned = true
+      ..select(g);
+
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // 分组角标（信息 / 更多）已去掉，展开行改名为「更多」
+    expect(find.text('信息'), findsNothing);
+    expect(find.text('更多信息'), findsNothing);
+    expect(find.text('更多'), findsOneWidget);
+
+    // ID 与「打开安装目录」不再出现（功能并入上方「位置」行）
+    expect(find.text('ID'), findsNothing);
+    expect(find.text('打开安装目录'), findsNothing);
+
+    // 「位置」行整行可点，点击即跳转安装目录
+    final rows = tester
+        .widgetList<InfoRow>(find.byType(InfoRow))
+        .where((r) => r.label == '位置')
+        .toList();
+    expect(rows, hasLength(1));
+    expect(rows.first.onTap, isNotNull, reason: '位置行应可点跳转');
+
+    // 收起状态看不到 MOD 位置
+    expect(find.text('MOD 位置'), findsNothing);
+    expect(find.text('目录'), findsNothing);
+
+    // 展开「更多」：MOD 开关打开（modDir 非空）时下方显示 MOD 位置
+    await tester.tap(find.text('更多'));
+    await tester.pumpAndSettle();
+    expect(find.text('MOD 位置'), findsOneWidget);
+    expect(find.text(r'E:\SteamLibrary\Mod Game\mods'), findsWidgets);
+    expect(find.text('更换 MOD 位置'), findsOneWidget);
+  });
+
+  testWidgets('MOD 站分页：侧栏入口、三站点卡片、按游戏名生成搜索链接', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState()
+      ..games = [
+        Game(id: 'x', name: 'Warframe', source: 'steam'),
+        Game(id: 'y', name: 'Stardew Valley', source: 'steam'),
+      ]
+      ..everScanned = true;
+
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // 侧栏有 MOD 站入口
+    expect(find.text('MOD 站'), findsOneWidget);
+    await tester.tap(find.text('MOD 站'));
+    await tester.pumpAndSettle();
+
+    expect(state.nav, 'mods');
+    // 侧栏入口 + 页标题各一处
+    expect(find.text('MOD 站'), findsNWidgets(2));
+    expect(find.text('我的游戏 · 2'), findsOneWidget);
+    expect(find.text('站点首页'), findsOneWidget);
+    for (final site in kModSites) {
+      // 站点首页行 + 标题 chip 若干
+      expect(find.text(site.host), findsOneWidget);
+    }
+    // 游戏库里的游戏自动列出，点开即在软件内读取 MOD 列表
+    expect(find.text('Warframe'), findsOneWidget);
+    expect(find.text('Stardew Valley'), findsOneWidget);
+    expect(find.text('点游戏直接读取 MOD 列表，无需跳转浏览器'), findsOneWidget);
+    // 顶栏切换为拖动条样式，不显示游戏库搜索框
+    expect(find.text('搜索游戏…'), findsNothing);
+
+    // 搜索链接参数正确
+    expect(kModSites, hasLength(3));
+    final nexus = kModSites.firstWhere((s) => s.name == 'N 网');
+    expect(nexus.search('Stardew Valley'),
+        contains('g=Stardew%20Valley'));
+    final banana = kModSites.firstWhere((s) => s.name == '香蕉网');
+    expect(banana.search('原神'),
+        contains('_sSearchString=${Uri.encodeComponent('原神')}'));
+    final thunder = kModSites.firstWhere((s) => s.name == '雷霆站');
+    expect(thunder.search('Deep Rock Galactic'),
+        contains('q=Deep%20Rock%20Galactic'));
+
+    // 输入游戏名后出现「搜索 xxx」分区与三个站点按钮
+    await tester.enterText(find.byType(TextField), 'Baldur\'s Gate 3');
+    await tester.pumpAndSettle();
+    expect(find.text('搜索「Baldur\'s Gate 3」'), findsOneWidget);
+    expect(find.text('N · N 网'), findsOneWidget);
   });
 }

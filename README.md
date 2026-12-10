@@ -89,6 +89,29 @@ makensis /INPUTCHARSET UTF8 /DAPP_VERSION=0.1.0 windows\installer\lan.nsi
 - 卸载信息写入 `HKCU\...\Uninstall\lan`，显示名带平台标注（`lan 游戏启动器 0.1.0 (Windows x64)`）；
 - 卸载时单独询问是否删除 `%APPDATA%\LanGameLauncher`，默认保留游戏库。
 
+### 一键发版（含更新日志）
+
+`scripts/release.py` 把「写更新日志 → 升版本号 → 构建 → 出两个包 → 建 Release」串成一条命令：
+
+```bat
+python scripts/release.py --version 0.1.1 ^
+  --new "设置里新增关于与检查更新" --improve "更新弹窗支持折叠历史版本" ^
+  --fix "位置行点击无反应" --remove "旧入口"
+```
+
+- 更新日志的唯一来源是仓库根的 `changelog.json`，脚本会同步一份到
+  `lan_flutter/assets/changelog.json` 随应用打包（离线也能看）；
+  `pubspec.yaml` 与 `lib/app_meta.dart` 的版本号同步升级。
+- 加 `--dry-run` 只看将写入的内容；加 `--publish` 才会 `git commit/push` 并
+  `gh release create` 上传两个资产。日常构建不加 `--publish` 不会推任何东西。
+- 应用内「设置 → 关于我们 → 更新内容」显示当前版本的 **新增 / 优化 / 修复 / 移除**，
+  历史版本默认折叠；版本第一次启动时自动弹一次。
+- 「设置 → 检查更新」读取 GitHub Releases，可下载安装包并直接启动安装。
+  当前仓库是 **private**，匿名请求拿不到 release：要么把仓库设为 public，
+  要么在本机放一个只读 token（环境变量 `LAN_GITHUB_TOKEN`，或
+  `%APPDATA%\LanGameLauncher\github_token.txt`）。设置页会给出对应提示，
+  「发布页」按钮始终可用。
+
 ## 数据
 
 游戏库与界面偏好存放于 `%APPDATA%\LanGameLauncher\`：

@@ -35,7 +35,7 @@ class AppState extends ChangeNotifier {
   bool scanning = false;
   bool everScanned = false;
 
-  String nav = 'library'; // library / favorites / recent / settings
+  String nav = 'library'; // library / favorites / recent / mods / settings
   bool sidebarCollapsed = false;
 
   /// 侧栏「游戏库」下的分库列表：默认展开，可手动收起（持久化）。

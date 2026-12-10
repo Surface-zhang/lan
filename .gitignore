@@ -1,6 +1,8 @@
-# 仓库根目录只托管两个源码目录，其余（photos/、临时目录等）一概不进版本库。
+# 仓库根目录只托管两个源码目录与发版相关文件，其余（photos/、临时目录等）一概不进版本库。
 /*
 !/.gitignore
 !/README.md
+!/changelog.json
+!/scripts/
 !/lan/
 !/lan_flutter/

@@ -77,6 +77,13 @@ class Sidebar extends StatelessWidget {
                       icon: AppIcon.recent,
                       compact: compact,
                     ),
+                    _NavItem(
+                      state: state,
+                      navKey: 'mods',
+                      label: 'MOD 站',
+                      icon: AppIcon.extension,
+                      compact: compact,
+                    ),
                     const SizedBox(height: 14),
                     _SectionLabel('系统', compact: compact),
                     _NavItem(
