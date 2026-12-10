@@ -116,13 +116,15 @@ python scripts/release.py --version 0.1.1 ^
   `pubspec.yaml` 与 `lib/app_meta.dart` 的版本号同步升级。
 - 加 `--dry-run` 只看将写入的内容；加 `--publish` 才会 `git commit/push` 并
   `gh release create` 上传两个资产。日常构建不加 `--publish` 不会推任何东西。
-- 应用内「设置 → 关于我们 → 更新内容」显示当前版本的 **新增 / 优化 / 修复 / 移除**，
-  历史版本默认折叠；版本第一次启动时自动弹一次。
+- 应用内「设置 → 更新历史」是**更新历史的唯一页面**：完整列出各版本的
+  **新增 / 优化 / 修复 / 移除**，当前版本带标记；版本第一次启动时自动弹一次。
+  「设置 → 关于我们 → 更新历史」按钮也通向同一页。
 - 「设置 → 检查更新」读取 GitHub Releases，可下载安装包并直接启动安装。
-  当前仓库是 **private**，匿名请求拿不到 release：要么把仓库设为 public，
-  要么在本机放一个只读 token（环境变量 `LAN_GITHUB_TOKEN`，或
-  `%APPDATA%\LanGameLauncher\github_token.txt`）。设置页会给出对应提示，
+  仓库已转为 **public**，匿名请求即可拿到 release；若将来改回私有，
+  需要在本机放一个只读 token（环境变量 `LAN_GITHUB_TOKEN`，或
+  `%APPDATA%\LanGameLauncher\github_token.txt`），设置页会给出对应提示，
   「发布页」按钮始终可用。
+- GitHub Release 页面只放**下载信息**，不重复更新历史——历史看应用内那一页。
 
 ## 数据
 

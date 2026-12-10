@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_meta.dart';
 import '../services/changelog.dart';
 import '../services/update_service.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import 'detail_panel.dart' show AppleDialogFrame;
 
@@ -254,15 +255,16 @@ class _HistoryEntry extends StatelessWidget {
   }
 }
 
-/// 关于我们：版本、简介、仓库入口，以及更新内容与检查更新两个动作。
-Future<void> showAbout(BuildContext context) => showDialog(
+/// 关于我们：版本、简介、仓库入口，以及更新历史与检查更新两个动作。
+Future<void> showAbout(BuildContext context, {AppState? state}) => showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.18),
-      builder: (_) => const _AboutDialog(),
+      builder: (_) => _AboutDialog(state: state),
     );
 
 class _AboutDialog extends StatelessWidget {
-  const _AboutDialog();
+  final AppState? state;
+  const _AboutDialog({this.state});
 
   @override
   Widget build(BuildContext context) {
@@ -321,11 +323,14 @@ class _AboutDialog extends StatelessWidget {
       ),
       actions: [
         AppleButton(
-          label: '更新内容',
-          onTap: () async {
-            final log = await Changelog.load(refresh: true);
-            if (!context.mounted) return;
-            showWhatsNew(context, log: log, version: kAppVersion);
+          label: '更新历史',
+          onTap: () {
+            Navigator.pop(context);
+            // 有状态时直接切到更新历史页；否则退回弹窗形式
+            final s = state;
+            if (s != null) {
+              s.setNav('changelog');
+            }
           },
         ),
         AppleButton(

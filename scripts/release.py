@@ -208,33 +208,16 @@ def build_packages(version: str) -> tuple[Path, Path]:
 
 
 def write_notes(version: str, entry: dict) -> Path:
-    """生成 Release 说明：当前版本在前，后面附完整更新历史。"""
-    log = read_log()
-    labels = {"new": "新增", "improve": "优化", "fix": "修复", "remove": "移除"}
+    """生成 Release 说明：只讲下载。
 
-    def sections_of(rel: dict) -> list[str]:
-        out = []
-        for s in rel.get("sections", []):
-            out.append(f"### {labels.get(s['type'], s['type'])}")
-            out.extend(f"- {item}" for item in s["items"])
-            out.append("")
-        return out
-
-    lines = [f"## v{version}（{entry['date']}）", "", entry["summary"], ""]
-    lines += sections_of(entry)
-
-    # 完整更新历史：其余版本按时间倒序展开，不再折叠
-    others = [r for r in log["releases"] if r.get("version") != version]
-    if others:
-        lines += ["---", "", "## 更新历史", ""]
-        for rel in others:
-            lines.append(f"### v{rel['version']}（{rel.get('date', '')}）")
-            lines.append("")
-            lines.append(rel.get("summary", ""))
-            lines.append("")
-            lines += sections_of(rel)
-
-    lines += [
+    更新历史不放这里——完整历史在应用内「设置 → 关于我们 → 更新内容」里看，
+    GitHub 这个页面只负责给下载的人看。
+    """
+    lines = [
+        f"## lan {version}（Windows x64）",
+        "",
+        entry.get("summary", ""),
+        "",
         "## 下载",
         "",
         "| 形式 | 文件 |",
@@ -243,6 +226,9 @@ def write_notes(version: str, entry: dict) -> Path:
         f"| 便携版 | `lan-{version}-windows-x64-portable.zip` |",
         "",
         "Windows x64。安装版按用户安装，不需要管理员权限。",
+        "",
+        "各版本的新增 / 优化 / 修复 / 移除记录，见应用内"
+        "「设置 → 关于我们 → 更新内容」。",
     ]
     notes = DIST / "_release_notes.md"
     notes.write_text("\n".join(lines), encoding="utf-8")

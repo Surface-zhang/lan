@@ -551,4 +551,43 @@ void main() {
     expect(find.text(r'E:\SteamLibrary\Mod Game\mods'), findsWidgets);
     expect(find.text('更换 MOD 位置'), findsOneWidget);
   });
+
+  testWidgets('更新历史：设置页有入口，进入后列出全部版本', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState()..everScanned = true;
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // 侧栏进入设置
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(state.nav, 'settings');
+
+    // 设置页有「更新历史」入口（点该行右侧的「查看」按钮）
+    expect(find.text('更新历史'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('changelog-entry')));
+    await tester.pumpAndSettle();
+
+    expect(state.nav, 'changelog');
+    // 页面标题 + 版本号 + 「当前版本」标记
+    expect(find.text('更新历史'), findsOneWidget);
+    expect(find.text('v0.1.1'), findsWidgets);
+    expect(find.text('当前版本'), findsOneWidget);
+
+    // 历史版本也在同一页列出（0.1.0 可见；0.0.1 需要滚动才构建）
+    expect(find.text('v0.1.0'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('v0.0.1'), 120,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('v0.0.1'), findsWidgets);
+
+    // 返回按钮回到设置页（先滚回顶部，按钮在标题栏）
+    await tester.scrollUntilVisible(find.text('更新历史'), -120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byIcon(AppIcon.back));
+    await tester.pumpAndSettle();
+    expect(state.nav, 'settings');
+  });
 }

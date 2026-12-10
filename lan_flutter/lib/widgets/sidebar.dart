@@ -258,7 +258,9 @@ class _NavItemState extends State<_NavItem> {
 
   @override
   Widget build(BuildContext context) {
-    final active = widget.state.nav == widget.navKey;
+    // 「设置」下辖的更新历史页也保持设置项高亮
+    final active = widget.state.nav == widget.navKey ||
+        (widget.navKey == 'settings' && widget.state.nav == 'changelog');
     final compact = widget.compact;
     return Padding(
       // 收起态行宽 72-2*8=56，图标 24 在其中居中，左右留白对称不显空

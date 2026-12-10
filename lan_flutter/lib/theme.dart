@@ -806,6 +806,7 @@ class AppIcon {
   static const chevron = Icons.chevron_right_rounded;
   static const grid = Icons.grid_view_rounded;
   static const list = Icons.view_list_rounded;
+  static const back = Icons.arrow_back_rounded;
   static const star = Icons.star_rounded;
   static const extension = Icons.extension_rounded;
 }

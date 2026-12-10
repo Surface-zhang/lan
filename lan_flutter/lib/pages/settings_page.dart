@@ -114,12 +114,24 @@ class _SettingsPageState extends State<SettingsPage> {
               _Row(
                 icon: AppIcon.library,
                 title: '关于我们',
-                subtitle: '版本信息、项目主页与历次更新内容',
+                subtitle: '版本信息与项目主页',
                 trailing: AppleButton(
                   label: '查看',
                   height: 32,
                   fontSize: 13,
-                  onTap: () => showAbout(context),
+                  onTap: () => showAbout(context, state: state),
+                ),
+              ),
+              _Row(
+                icon: AppIcon.more,
+                title: '更新历史',
+                subtitle: '各版本的新增、优化、修复与移除',
+                trailing: AppleButton(
+                  key: const ValueKey('changelog-entry'),
+                  label: '查看',
+                  height: 32,
+                  fontSize: 13,
+                  onTap: () => state.setNav('changelog'),
                 ),
                 last: true,
               ),
