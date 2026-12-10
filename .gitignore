@@ -6,3 +6,7 @@
 !/scripts/
 !/lan/
 !/lan_flutter/
+
+# Python 字节码与缓存
+__pycache__/
+*.py[cod]
