@@ -208,13 +208,32 @@ def build_packages(version: str) -> tuple[Path, Path]:
 
 
 def write_notes(version: str, entry: dict) -> Path:
+    """生成 Release 说明：当前版本在前，后面附完整更新历史。"""
     log = read_log()
-    lines = [f"## v{version}（{entry['date']}）", "", entry["summary"], ""]
     labels = {"new": "新增", "improve": "优化", "fix": "修复", "remove": "移除"}
-    for s in entry["sections"]:
-        lines.append(f"### {labels.get(s['type'], s['type'])}")
-        lines.extend(f"- {item}" for item in s["items"])
-        lines.append("")
+
+    def sections_of(rel: dict) -> list[str]:
+        out = []
+        for s in rel.get("sections", []):
+            out.append(f"### {labels.get(s['type'], s['type'])}")
+            out.extend(f"- {item}" for item in s["items"])
+            out.append("")
+        return out
+
+    lines = [f"## v{version}（{entry['date']}）", "", entry["summary"], ""]
+    lines += sections_of(entry)
+
+    # 完整更新历史：其余版本按时间倒序展开，不再折叠
+    others = [r for r in log["releases"] if r.get("version") != version]
+    if others:
+        lines += ["---", "", "## 更新历史", ""]
+        for rel in others:
+            lines.append(f"### v{rel['version']}（{rel.get('date', '')}）")
+            lines.append("")
+            lines.append(rel.get("summary", ""))
+            lines.append("")
+            lines += sections_of(rel)
+
     lines += [
         "## 下载",
         "",
@@ -231,18 +250,16 @@ def write_notes(version: str, entry: dict) -> Path:
 
 
 def publish(version: str, entry: dict, setup: Path, portable: Path, notes: Path) -> None:
-    run(
-        [
-            "git",
-            "add",
-            str(CHANGELOG.relative_to(ROOT)),
-            str(ASSET_LOG.relative_to(ROOT)),
-            "lan_flutter/pubspec.yaml",
-            "lan_flutter/lib/app_meta.dart",
-        ],
-        cwd=ROOT,
+    # 提交全部改动（不只版本相关的四个文件），避免漏掉本次迭代的其它内容
+    run(["git", "add", "-A"], cwd=ROOT)
+    # 有改动才提交；没有改动时不报错
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True
     )
-    run(["git", "commit", "-m", f"chore: release v{version}"], cwd=ROOT)
+    if status.stdout.strip():
+        run(["git", "commit", "-m", f"chore: release v{version}"], cwd=ROOT)
+    else:
+        print("工作区无新改动，跳过 release 提交")
     run(["git", "push"], cwd=ROOT)
     run(
         [
