@@ -13,6 +13,29 @@ Windows 本地游戏聚合启动器。扫描本机已安装的各平台游戏（
 两端通过 NDJSON 方式的子进程调用连接：界面启动时调用 `scanner_cli.exe`（或 `python scanner_cli.py`）
 完成扫描、启动、收藏、排序等操作，结果以 JSON 返回。
 
+## 平台支持
+
+| 平台 | 架构 | 状态 | 安装包 | 便携包 |
+|---|---|---|---|---|
+| Windows 10 / 11 | x64 | ✅ 0.1.0 已发布 | `lan-0.1.0-windows-x64-setup.exe` | `lan-0.1.0-windows-x64-portable.zip` |
+| macOS | Apple Silicon / Intel | 🚧 规划中 | — | — |
+| Linux | x64 | ❌ 暂不支持 | — | — |
+
+产物命名统一为 **`lan-<版本>-<平台>-<架构>-<形式>.<扩展名>`**，本地输出按平台分目录
+（当前为 `dist/windows-x64/`），将来 macOS 直接落到 `dist/macos-arm64/`，两份互不覆盖。
+
+## 下载与安装
+
+在 [Releases](https://github.com/Surface-zhang/lan/releases) 下载对应平台的文件：
+
+- **安装版（推荐）**：`lan-0.1.0-windows-x64-setup.exe`
+  双击安装，默认装到 `%LOCALAPPDATA%\Programs\lan`，**不需要管理员权限、不触发 UAC**；
+  自动创建开始菜单快捷方式，可选桌面快捷方式，可在「设置 → 应用」中正常卸载。
+  卸载时默认**保留**游戏库数据（`%APPDATA%\LanGameLauncher`），会单独询问是否删除。
+- **便携版**：`lan-0.1.0-windows-x64-portable.zip`
+  解压后双击 `lan.exe` 即可，不写注册表，可放 U 盘。数据仍存于 `%APPDATA%\LanGameLauncher`，
+  与安装版共用同一份游戏库。
+
 ## 构建
 
 前端：
@@ -31,12 +54,40 @@ pip install pyinstaller pywin32
 python -m PyInstaller --noconfirm --clean --onedir --console ^
     --name scanner_cli --hidden-import win32com.shell ^
     --hidden-import win32com.shell.shell ^
-    --exclude-module tkinter --exclude-module PIL scanner_cli.py
+    --exclude-module tkinter --exclude-module PIL ^
+    --distpath build\sidecar_dist --workpath build\sidecar_work ^
+    --specpath build\sidecar_work scanner_cli.py
 ```
 
 把 `dist\scanner_cli\` 整个目录复制到 Flutter 产物目录下的 `sidecar\`，即得到
 `lan.exe + sidecar\scanner_cli.exe` 的可分发结构。开发时也可用环境变量
 `LAN_SIDECAR_DIR` 指向 `lan/` 目录，直接跑本机 Python。
+
+> 注意：删除 `build/windows` 会连带删掉手工复制进去的 `sidecar\`，重新构建后需要再复制一次。
+
+## 打包发布
+
+版本号唯一来源是 `lan_flutter/pubspec.yaml` 的 `version:`（`0.1.0`），Flutter 会把它写进
+`lan.exe` 的文件属性（FileVersion / ProductVersion）。
+
+```bat
+:: 1. 构建前端 + 后端，并把 sidecar 放进产物目录
+cd lan_flutter && flutter build windows --release
+xcopy /E /I /Y ..\lan\build\sidecar_dist\scanner_cli build\windows\x64\runner\Release\sidecar
+
+:: 2. 便携版：整目录压缩（外层文件夹名即解压后的目录名）
+::    dist\windows-x64\lan-0.1.0-windows-x64-portable.zip
+
+:: 3. 安装版（需要 NSIS 3.x）
+makensis /INPUTCHARSET UTF8 /DAPP_VERSION=0.1.0 windows\installer\lan.nsi
+::    产物 dist\windows-x64\lan-0.1.0-windows-x64-setup.exe
+```
+
+安装脚本位于 `lan_flutter/windows/installer/lan.nsi`，要点：
+
+- `RequestExecutionLevel user`：按用户安装到 `%LOCALAPPDATA%\Programs\lan`，不弹 UAC；
+- 卸载信息写入 `HKCU\...\Uninstall\lan`，显示名带平台标注（`lan 游戏启动器 0.1.0 (Windows x64)`）；
+- 卸载时单独询问是否删除 `%APPDATA%\LanGameLauncher`，默认保留游戏库。
 
 ## 数据
 
@@ -48,4 +99,6 @@ python -m PyInstaller --noconfirm --clean --onedir --console ^
 ## 说明
 
 - 只读取各平台的游戏清单与注册表，不修改任何游戏文件。
-- 后端依赖 Windows（注册表、COM、Win32 图标提取），不支持其他平台。
+- Python 后端依赖 Windows（注册表、COM、Win32 图标提取），因此当前只有 Windows 版。
+  移植 macOS 需要替换 `lan/launcher/providers/` 下的扫描实现（`NSWorkspace` / `mdfind` / `.app` 包解析），
+  Flutter 前端与 `scanner_cli` 的 NDJSON 协议可原样复用；打包目录约定为 `dist/macos-arm64/`。
