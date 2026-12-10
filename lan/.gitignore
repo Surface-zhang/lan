@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 打包产物
+build/
+dist/
+*.spec
+
+# 运行时数据（游戏库、界面偏好）
+data/
+*.log
+
+# 开发期临时脚本与截图（本地调试用，不进仓库）
+_click.py
+_shot.py
+_shot_pid.py
+_win_size.py
+.shots/
+.shot/
+
+# WorkBuddy 会话与记忆
+.workbuddy/
