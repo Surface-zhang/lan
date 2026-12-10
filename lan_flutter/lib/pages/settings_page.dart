@@ -3,8 +3,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_meta.dart';
-import '../services/ui_settings.dart';
-import '../services/update_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/detail_panel.dart';
@@ -19,22 +17,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final TextEditingController _nexusKey = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    loadNexusApiKey().then((v) {
-      if (mounted) setState(() => _nexusKey.text = v);
-    });
-  }
-
-  @override
-  void dispose() {
-    _nexusKey.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -108,71 +90,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
                 last: true,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-
-        _GroupTitle('MOD 数据'),
-        GroupPanel(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(AppIcon.extension,
-                            size: 16, color: C.secondary),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'N 网 API Key',
-                            style: C.style(13, color: C.label),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => UpdateService.openUrl(
-                              'https://www.nexusmods.com/users/myaccount?tab=api+access'),
-                          child: Text(
-                            '免费申请',
-                            style: C.style(11, color: C.accent),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '填入后，MOD 站分页可直接读取 N 网的 MOD 列表；'
-                      '密钥只保存在本机。',
-                      style: C.style(11, color: C.secondary),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 32,
-                      child: TextField(
-                        controller: _nexusKey,
-                        obscureText: true,
-                        onChanged: (v) => saveNexusApiKey(v.trim()),
-                        style: C.style(12, color: C.label),
-                        decoration: InputDecoration(
-                          hintText: '粘贴 API Key',
-                          hintStyle: C.style(12, color: C.tertiary),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(C.r6),
-                            borderSide: BorderSide(color: C.controlBorder),
-                          ),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),

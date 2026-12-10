@@ -65,6 +65,18 @@ python -m PyInstaller --noconfirm --clean --onedir --console ^
 
 > 注意：删除 `build/windows` 会连带删掉手工复制进去的 `sidecar\`，重新构建后需要再复制一次。
 
+### 应用图标
+
+图标源文件是 `lan_flutter/assets/logo.png`（正方形 PNG），一处改动会同时更新两处：
+
+```bat
+python scripts/make_icon.py
+```
+
+- `lan_flutter/assets/logo.png` —— 随应用打包，界面上侧栏品牌位用它（资源缺失时自动回退到手绘样式）；
+- `lan_flutter/windows/runner/resources/app_icon.ico` —— Windows 窗口与任务栏图标，
+  脚本会生成 16 / 24 / 32 / 48 / 64 / 128 / 256 多尺寸。
+
 ## 打包发布
 
 版本号唯一来源是 `lan_flutter/pubspec.yaml` 的 `version:`（`0.1.0`），Flutter 会把它写进

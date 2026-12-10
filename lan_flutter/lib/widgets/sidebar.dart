@@ -77,13 +77,6 @@ class Sidebar extends StatelessWidget {
                       icon: AppIcon.recent,
                       compact: compact,
                     ),
-                    _NavItem(
-                      state: state,
-                      navKey: 'mods',
-                      label: 'MOD 站',
-                      icon: AppIcon.extension,
-                      compact: compact,
-                    ),
                     const SizedBox(height: 14),
                     _SectionLabel('系统', compact: compact),
                     _NavItem(
@@ -165,10 +158,29 @@ class _BrandHeader extends StatelessWidget {
   }
 }
 
-/// 应用 logo：圆角色块 + 手柄字形（跟随深浅主题的 systemBlue 渐变）。
+/// 应用 logo：优先用打包进来的 logo.png，缺失时回退到圆角色块 + 手柄字形
+/// （跟随深浅主题的 systemBlue 渐变）。
 class _BrandLogo extends StatelessWidget {
   final double size;
   const _BrandLogo({this.size = 26});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      // 资源缺失时不报错，退回旧的绘制样式
+      errorBuilder: (context, error, stack) => _FallbackLogo(size: size),
+    );
+  }
+}
+
+/// 兜底 logo：渐变圆角方块 + 手柄图标。
+class _FallbackLogo extends StatelessWidget {
+  final double size;
+  const _FallbackLogo({required this.size});
 
   @override
   Widget build(BuildContext context) {

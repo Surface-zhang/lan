@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lan_game_launcher/main.dart';
 import 'package:lan_game_launcher/models/game.dart';
 import 'package:lan_game_launcher/pages/main_area.dart';
-import 'package:lan_game_launcher/pages/mods_page.dart';
 import 'package:lan_game_launcher/state/app_state.dart';
 import 'package:lan_game_launcher/theme.dart';
 import 'package:lan_game_launcher/widgets/detail_panel.dart';
@@ -551,60 +550,5 @@ void main() {
     expect(find.text('MOD 位置'), findsOneWidget);
     expect(find.text(r'E:\SteamLibrary\Mod Game\mods'), findsWidgets);
     expect(find.text('更换 MOD 位置'), findsOneWidget);
-  });
-
-  testWidgets('MOD 站分页：侧栏入口、三站点卡片、按游戏名生成搜索链接', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final state = AppState()
-      ..games = [
-        Game(id: 'x', name: 'Warframe', source: 'steam'),
-        Game(id: 'y', name: 'Stardew Valley', source: 'steam'),
-      ]
-      ..everScanned = true;
-
-    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
-    await tester.pump(const Duration(milliseconds: 400));
-
-    // 侧栏有 MOD 站入口
-    expect(find.text('MOD 站'), findsOneWidget);
-    await tester.tap(find.text('MOD 站'));
-    await tester.pumpAndSettle();
-
-    expect(state.nav, 'mods');
-    // 侧栏入口 + 页标题各一处
-    expect(find.text('MOD 站'), findsNWidgets(2));
-    expect(find.text('我的游戏 · 2'), findsOneWidget);
-    expect(find.text('站点首页'), findsOneWidget);
-    for (final site in kModSites) {
-      // 站点首页行 + 标题 chip 若干
-      expect(find.text(site.host), findsOneWidget);
-    }
-    // 游戏库里的游戏自动列出，点开即在软件内读取 MOD 列表
-    expect(find.text('Warframe'), findsOneWidget);
-    expect(find.text('Stardew Valley'), findsOneWidget);
-    expect(find.text('点游戏直接读取 MOD 列表，无需跳转浏览器'), findsOneWidget);
-    // 顶栏切换为拖动条样式，不显示游戏库搜索框
-    expect(find.text('搜索游戏…'), findsNothing);
-
-    // 搜索链接参数正确
-    expect(kModSites, hasLength(3));
-    final nexus = kModSites.firstWhere((s) => s.name == 'N 网');
-    expect(nexus.search('Stardew Valley'),
-        contains('g=Stardew%20Valley'));
-    final banana = kModSites.firstWhere((s) => s.name == '香蕉网');
-    expect(banana.search('原神'),
-        contains('_sSearchString=${Uri.encodeComponent('原神')}'));
-    final thunder = kModSites.firstWhere((s) => s.name == '雷霆站');
-    expect(thunder.search('Deep Rock Galactic'),
-        contains('q=Deep%20Rock%20Galactic'));
-
-    // 输入游戏名后出现「搜索 xxx」分区与三个站点按钮
-    await tester.enterText(find.byType(TextField), 'Baldur\'s Gate 3');
-    await tester.pumpAndSettle();
-    expect(find.text('搜索「Baldur\'s Gate 3」'), findsOneWidget);
-    expect(find.text('N · N 网'), findsOneWidget);
   });
 }

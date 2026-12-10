@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_meta.dart';
 import 'pages/main_area.dart';
-import 'pages/mods_page.dart';
 import 'pages/settings_page.dart';
 import 'services/acrylic.dart';
 import 'services/changelog.dart';
@@ -176,9 +175,8 @@ class HomeShell extends StatelessWidget {
     final collapsed = state.sidebarCollapsed || width < 1040;
     // 宽屏：检查器占一列；窄屏（如 200% DPI 缩放）：检查器悬浮在内容之上
     final overlayInspector = width < 900;
-    final showDetail = state.selected != null &&
-        state.nav != 'settings' &&
-        state.nav != 'mods';
+    final showDetail =
+        state.selected != null && state.nav != 'settings';
 
     return Scaffold(
       body: Stack(
@@ -220,7 +218,6 @@ class HomeShell extends StatelessWidget {
                                   builder: (context, box) => switch (state.nav) {
                                         'settings' =>
                                           SettingsPage(state: state),
-                                        'mods' => ModsPage(state: state),
                                         _ => MainArea(
                                             state: state, constraints: box),
                                       },
@@ -412,7 +409,7 @@ class _WindowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.nav != 'settings' && state.nav != 'mods') {
+    if (state.nav != 'settings') {
       return TopBar(state: state);
     }
     return SizedBox(
