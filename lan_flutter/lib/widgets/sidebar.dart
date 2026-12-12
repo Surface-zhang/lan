@@ -549,11 +549,12 @@ class _Footer extends StatelessWidget {
 
   const _Footer({required this.state, required this.compact});
 
-  /// 当前主题的图标与名称（点击循环切换：浅色 → 深色 → 玻璃）。
+  /// 当前主题的图标与名称（点击循环切换：白天 → 白天玻璃 → 夜间 → 夜间玻璃）。
   static IconData themeIcon(AppTheme t) => switch (t) {
         AppTheme.light => AppIcon.sun,
-        AppTheme.dark => AppIcon.moon,
         AppTheme.glass => AppIcon.glass,
+        AppTheme.dark => AppIcon.moon,
+        AppTheme.darkGlass => AppIcon.nightGlass,
       };
 
   @override

@@ -49,14 +49,15 @@ class AppState extends ChangeNotifier {
 
   bool lightMode = true;
 
-  /// 当前外观主题（浅色 / 深色 / 玻璃），与 [C.theme] 同步。
+  /// 当前外观主题（白天标准 / 白天玻璃 / 夜间标准 / 夜间玻璃），与 [C.theme] 同步。
   AppTheme theme = AppTheme.light;
 
   /// 当前主题的中文名（侧栏与设置页显示用）。
   String get themeLabel => switch (theme) {
-        AppTheme.light => '浅色',
-        AppTheme.dark => '深色',
-        AppTheme.glass => '玻璃',
+        AppTheme.light => '白天',
+        AppTheme.glass => '白天玻璃',
+        AppTheme.dark => '夜间',
+        AppTheme.darkGlass => '夜间玻璃',
       };
 
   bool launching = false;
@@ -298,17 +299,18 @@ class AppState extends ChangeNotifier {
   Future<void> setTheme(AppTheme t) async {
     if (theme == t) return;
     theme = t;
-    lightMode = t != AppTheme.dark;
+    lightMode = t != AppTheme.dark && t != AppTheme.darkGlass;
     C.theme = t;
     notifyListeners();
     await saveTheme(t.name);
   }
 
-  /// 侧栏底部按钮：浅色 → 深色 → 玻璃 → 浅色。
+  /// 侧栏底部按钮：白天 → 白天玻璃 → 夜间 → 夜间玻璃 → 白天。
   Future<void> cycleTheme() => setTheme(switch (theme) {
-        AppTheme.light => AppTheme.dark,
-        AppTheme.dark => AppTheme.glass,
-        AppTheme.glass => AppTheme.light,
+        AppTheme.light => AppTheme.glass,
+        AppTheme.glass => AppTheme.dark,
+        AppTheme.dark => AppTheme.darkGlass,
+        AppTheme.darkGlass => AppTheme.light,
       });
 
   /// 兼容旧的「深色外观」开关。
@@ -318,7 +320,7 @@ class AppState extends ChangeNotifier {
   /// 启动时恢复上次的主题（不写回文件）。
   void restoreTheme(AppTheme t) {
     theme = t;
-    lightMode = t != AppTheme.dark;
+    lightMode = t != AppTheme.dark && t != AppTheme.darkGlass;
     C.theme = t;
     notifyListeners();
   }

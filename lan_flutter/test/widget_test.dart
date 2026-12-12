@@ -215,25 +215,34 @@ void main() {
     expect(fadeOpacity(), 0);
   });
 
-  test('外观主题循环：浅色 → 深色 → 玻璃，令牌同步', () async {
+  test('外观主题循环：白天 → 白天玻璃 → 夜间 → 夜间玻璃，令牌同步', () async {
     C.theme = AppTheme.light;
     final state = AppState();
     addTearDown(() => C.theme = AppTheme.light);
 
-    expect(state.themeLabel, '浅色');
-    await state.cycleTheme();
-    expect(state.theme, AppTheme.dark);
-    expect(state.themeLabel, '深色');
-    expect(C.light, isFalse);
-
+    expect(state.themeLabel, '白天');
     await state.cycleTheme();
     expect(state.theme, AppTheme.glass);
-    expect(state.themeLabel, '玻璃');
-    // 玻璃属于浅色基底，但材质开关独立
+    expect(state.themeLabel, '白天玻璃');
+    // 玻璃属于白天基底，但材质开关独立
     expect(C.light, isTrue);
     expect(C.glass, isTrue);
     // 玻璃主题有自己的强调色（莓粉），不再用系统蓝
     expect(C.accent, isNot(const Color(0xFF007AFF)));
+
+    await state.cycleTheme();
+    expect(state.theme, AppTheme.dark);
+    expect(state.themeLabel, '夜间');
+    expect(C.light, isFalse);
+    expect(C.glass, isFalse);
+
+    await state.cycleTheme();
+    expect(state.theme, AppTheme.darkGlass);
+    expect(state.themeLabel, '夜间玻璃');
+    // 夜间玻璃：夜间基底 + 玻璃材质
+    expect(C.light, isFalse);
+    expect(C.dark, isTrue);
+    expect(C.glass, isTrue);
 
     await state.cycleTheme();
     expect(state.theme, AppTheme.light);
@@ -283,7 +292,9 @@ void main() {
 
     // 设置页内容出现；搜索框/排序随 settingsMode 隐藏
     expect(find.text('添加游戏'), findsWidgets);
-    expect(find.text('外观风格'), findsWidgets);
+    // 外观拆成白天 / 夜间两大类
+    expect(find.text('白天模式'), findsOneWidget);
+    expect(find.text('夜间模式'), findsOneWidget);
     // 扫描来源与数据路径两节已移除
     expect(find.text('扫描来源'), findsNothing);
     expect(find.text('数据'), findsNothing);
@@ -589,5 +600,74 @@ void main() {
     await tester.tap(find.byIcon(AppIcon.back));
     await tester.pumpAndSettle();
     expect(state.nav, 'settings');
+  });
+
+  testWidgets('设置页外观分为白天 / 夜间两大类，各带标准与玻璃', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState()..everScanned = true;
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    // 两个基调分组都在
+    expect(find.text('白天模式'), findsOneWidget);
+    expect(find.text('夜间模式'), findsOneWidget);
+    // 每个基调下有标准与玻璃两档
+    expect(find.text('标准'), findsNWidgets(2));
+    expect(find.text('玻璃'), findsNWidgets(2));
+
+    // 切到夜间玻璃：C.dark 与 C.glass 同时为真
+    await state.setTheme(AppTheme.darkGlass);
+    await tester.pumpAndSettle();
+    expect(C.dark, isTrue);
+    expect(C.glass, isTrue);
+    expect(state.themeLabel, '夜间玻璃');
+
+    // 玻璃属于哪个基调：白天玻璃仍是浅色基底
+    await state.setTheme(AppTheme.glass);
+    await tester.pumpAndSettle();
+    expect(C.light, isTrue);
+    expect(C.glass, isTrue);
+    expect(state.themeLabel, '白天玻璃');
+  });
+
+  testWidgets('设置页搜索框按关键词过滤设置项', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState()..everScanned = true;
+    await tester.pumpWidget(MaterialApp(home: HomeShell(state: state)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    // 搜索框存在
+    expect(find.text('搜索设置项…'), findsOneWidget);
+
+    // 搜「扫描」：只留下重新扫描
+    await tester.enterText(find.byType(TextField).first, '扫描');
+    await tester.pumpAndSettle();
+    expect(find.text('重新扫描'), findsOneWidget);
+    expect(find.text('添加游戏'), findsNothing);
+    expect(find.text('白天模式'), findsNothing);
+
+    // 搜「外观」：命中两个基调行
+    await tester.enterText(find.byType(TextField).first, '外观');
+    await tester.pumpAndSettle();
+    expect(find.text('白天模式'), findsOneWidget);
+    expect(find.text('夜间模式'), findsOneWidget);
+    expect(find.text('重新扫描'), findsNothing);
+
+    // 搜不到时给出空态
+    await tester.enterText(find.byType(TextField).first, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('没有匹配的设置项'), findsOneWidget);
   });
 }

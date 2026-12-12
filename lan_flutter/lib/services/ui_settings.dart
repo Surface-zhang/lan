@@ -55,7 +55,7 @@ Future<bool> loadLightSetting() async {
 
 Future<void> saveLightSetting(bool v) async => _writeKey('light', v);
 
-/// 外观主题：'light' / 'dark' / 'glass'。
+/// 外观主题：'light' / 'glass' / 'dark' / 'darkGlass'。
 /// 兼容旧版本只存 `light` 布尔值的情形。
 Future<AppTheme> loadTheme() async {
   final m = _read();

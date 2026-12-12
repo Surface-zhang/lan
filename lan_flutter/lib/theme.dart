@@ -23,9 +23,19 @@ const double kSidebarCollapsedWidth = 72;
 /// 检查器（右侧详情栏）宽度。
 const double kInspectorWidth = 300;
 
-/// 外观主题：浅色 / 深色 / 玻璃。
-/// 玻璃 = 浅色基底 + 彩色背景 + 半透明材质（frosted glass，参考 Bilibili NEXT 桌面端）。
-enum AppTheme { light, dark, glass }
+/// 外观基调：白天 / 夜间。
+/// 所有主题都归到这两类基调下，材质（标准 / 玻璃）只在基调内部做区分。
+enum AppBase { light, dark }
+
+/// 外观主题 = 基调 + 材质，共四种：
+/// - [AppTheme.light]     白天 · 标准
+/// - [AppTheme.glass]     白天 · 玻璃
+/// - [AppTheme.dark]      夜间 · 标准
+/// - [AppTheme.darkGlass] 夜间 · 玻璃
+///
+/// 玻璃 = 半透明毛玻璃材质（frosted glass，参考 Bilibili NEXT 桌面端），
+/// 白天玻璃是浅色底 + 彩色极光背景，夜间玻璃是深色底 + 冷调极光背景。
+enum AppTheme { light, glass, dark, darkGlass }
 
 /// 设计令牌：颜色 / 字体 / 圆角 / 动效。
 class C {
@@ -33,11 +43,21 @@ class C {
   /// 只有材质与强调色走 [glass] 分支。
   static AppTheme theme = AppTheme.light;
 
-  /// true = 浅色基底（浅色与玻璃主题都是）。
-  static bool get light => theme != AppTheme.dark;
+  /// 当前基调：白天还是夜间。
+  static AppBase get base =>
+      (theme == AppTheme.dark || theme == AppTheme.darkGlass)
+          ? AppBase.dark
+          : AppBase.light;
 
-  /// true = 玻璃主题。
-  static bool get glass => theme == AppTheme.glass;
+  /// true = 浅色基底（白天模式：标准与玻璃都是）。
+  static bool get light => base == AppBase.light;
+
+  /// true = 夜间基底。
+  static bool get dark => base == AppBase.dark;
+
+  /// true = 玻璃材质（白天玻璃与夜间玻璃都是）。
+  static bool get glass =>
+      theme == AppTheme.glass || theme == AppTheme.darkGlass;
 
   // ── 字体：优先 SF Pro，Windows 上回退 Segoe UI ──
   static const String fontFamily = 'SF Pro Text';
@@ -54,11 +74,13 @@ class C {
   // ── 窗口 ──
   static Color get windowTop => switch (theme) {
         AppTheme.dark => const Color(0xFF2E2E31),
+        AppTheme.darkGlass => const Color(0xFF241F33),
         AppTheme.glass => const Color(0xFFE9DFFB),
         _ => const Color(0xFFF6F6F8),
       };
   static Color get windowBottom => switch (theme) {
         AppTheme.dark => const Color(0xFF232326),
+        AppTheme.darkGlass => const Color(0xFF16141F),
         AppTheme.glass => const Color(0xFFDCEAFB),
         _ => const Color(0xFFE9E9ED),
       };
@@ -67,6 +89,11 @@ class C {
   /// 饱和度比之前提一档：玻璃面板很薄，背景必须真有颜色，透出来才「亮」。
   static List<Color> get windowGradient => switch (theme) {
         AppTheme.dark => [const Color(0xFF2E2E31), const Color(0xFF232326)],
+        AppTheme.darkGlass => const [
+            Color(0xFF2A2140),
+            Color(0xFF1B2138),
+            Color(0xFF151A2C),
+          ],
         AppTheme.glass => const [
             Color(0xFFEADFFD),
             Color(0xFFFDEBF3),
@@ -77,18 +104,20 @@ class C {
 
   /// 玻璃背景上的两团光斑（左上偏紫粉、右下偏蓝）。
   static Color get glowWarm =>
-      light ? const Color(0xFFF3A6CF) : const Color(0xFF3A2E4A);
+      light ? const Color(0xFFF3A6CF) : const Color(0xFF6B4A8C);
   static Color get glowCool =>
-      light ? const Color(0xFF8FB7F3) : const Color(0xFF2A3A52);
+      light ? const Color(0xFF8FB7F3) : const Color(0xFF3C6BA8);
 
   static Color get contentBg => switch (theme) {
         AppTheme.dark => const Color(0xFF1C1C1E),
+        AppTheme.darkGlass => const Color(0x00000000),
         // 玻璃主题不铺实色，让背景渐变透出来
         AppTheme.glass => const Color(0x00000000),
         _ => const Color(0xFFFFFFFF),
       };
   static Color get sidebarFill => switch (theme) {
         AppTheme.dark => const Color(0xF228282B),
+        AppTheme.darkGlass => const Color(0x8C16161F),
         // 玻璃：白色只占一半，背景的紫粉要能明显透上来
         AppTheme.glass => const Color(0x84FFFFFF),
         _ => const Color(0xF2F6F6F8),
@@ -97,22 +126,26 @@ class C {
   // ── 面板 / 分隔 ──
   static Color get panel => switch (theme) {
         AppTheme.dark => const Color(0xFF26262A),
+        AppTheme.darkGlass => const Color(0xB31E1C28),
         AppTheme.glass => const Color(0xBCFFFFFF),
         _ => const Color(0xFFFFFFFF),
       };
   static Color get panelAlt => switch (theme) {
         AppTheme.dark => const Color(0xFF2C2C30),
+        AppTheme.darkGlass => const Color(0xA6242330),
         AppTheme.glass => const Color(0x9EFFFFFF),
         _ => const Color(0xFFF7F7F9),
       };
   static Color get separator => switch (theme) {
         AppTheme.dark => const Color(0x2BFFFFFF),
+        AppTheme.darkGlass => const Color(0x1FFFFFFF),
         // 玻璃上改用极淡的发丝线，硬分隔会破坏通透感
         AppTheme.glass => const Color(0x141D1D1F),
         _ => const Color(0x1F000000),
       };
   static Color get border => switch (theme) {
         AppTheme.dark => const Color(0x24FFFFFF),
+        AppTheme.darkGlass => const Color(0x4DFFFFFF),
         // 白色高光边：玻璃块之间的「棱」。面板变薄后棱要更实一点才立得住
         AppTheme.glass => const Color(0xADFFFFFF),
         _ => const Color(0x14000000),
@@ -121,16 +154,19 @@ class C {
   // ── 文字（Apple label 层级）──
   static Color get label => switch (theme) {
         AppTheme.dark => const Color(0xFFF5F5F7),
+        AppTheme.darkGlass => const Color(0xFFF2EFF8),
         AppTheme.glass => const Color(0xFF221C2A),
         _ => const Color(0xFF1D1D1F),
       };
   static Color get secondary => switch (theme) {
         AppTheme.dark => const Color(0xFF9B9BA1),
+        AppTheme.darkGlass => const Color(0xFFA9A2BC),
         AppTheme.glass => const Color(0xFF6B6478),
         _ => const Color(0xFF6E6E73),
       };
   static Color get tertiary => switch (theme) {
         AppTheme.dark => const Color(0xFF7C7C82),
+        AppTheme.darkGlass => const Color(0xFF7E7794),
         AppTheme.glass => const Color(0xFF9A94A6),
         _ => const Color(0xFF97979C),
       };
@@ -139,21 +175,25 @@ class C {
   // ── 强调：macOS systemBlue / 玻璃主题的莓粉 ──
   static Color get accent => switch (theme) {
         AppTheme.dark => const Color(0xFF0A84FF),
+        AppTheme.darkGlass => const Color(0xFFFF5C8A),
         AppTheme.glass => const Color(0xFFF2507E),
         _ => const Color(0xFF007AFF),
       };
   static Color get accentHover => switch (theme) {
         AppTheme.dark => const Color(0xFF2E94FF),
+        AppTheme.darkGlass => const Color(0xFFFF7BA1),
         AppTheme.glass => const Color(0xFFFF6B94),
         _ => const Color(0xFF1A88FF),
       };
   static Color get accentPressed => switch (theme) {
         AppTheme.dark => const Color(0xFF0071E3),
+        AppTheme.darkGlass => const Color(0xFFE8456F),
         AppTheme.glass => const Color(0xFFD83C6B),
         _ => const Color(0xFF0063D1),
       };
   static Color get accentSoft => switch (theme) {
         AppTheme.dark => const Color(0x2E0A84FF),
+        AppTheme.darkGlass => const Color(0x33FF5C8A),
         AppTheme.glass => const Color(0x2EF2507E),
         _ => const Color(0x14007AFF),
       };
@@ -161,11 +201,13 @@ class C {
   /// 导航选中态：玻璃主题沿用参考图的「浅色胶囊 + 深色字」，不整块填色。
   static Color get navActiveFill => switch (theme) {
         AppTheme.dark => accent,
+        AppTheme.darkGlass => const Color(0x3AFF5C8A),
         AppTheme.glass => const Color(0x38F2507E),
         _ => accent,
       };
   static Color get navActiveFg => switch (theme) {
         AppTheme.dark => onAccent,
+        AppTheme.darkGlass => const Color(0xFFFF7BA1),
         AppTheme.glass => const Color(0xFFC22C58),
         _ => onAccent,
       };
@@ -173,26 +215,31 @@ class C {
   // ── 控件 ──
   static Color get control => switch (theme) {
         AppTheme.dark => const Color(0xFF333338),
+        AppTheme.darkGlass => const Color(0x66272632),
         AppTheme.glass => const Color(0x8FFFFFFF),
         _ => const Color(0xFFFFFFFF),
       };
   static Color get controlHover => switch (theme) {
         AppTheme.dark => const Color(0xFF3A3A40),
+        AppTheme.darkGlass => const Color(0x802E2D3A),
         AppTheme.glass => const Color(0xC2FFFFFF),
         _ => const Color(0xFFF4F4F6),
       };
   static Color get controlBorder => switch (theme) {
         AppTheme.dark => const Color(0x3DFFFFFF),
+        AppTheme.darkGlass => const Color(0x40FFFFFF),
         AppTheme.glass => const Color(0x99FFFFFF),
         _ => const Color(0x1A000000),
       };
   static Color get hoverFill => switch (theme) {
         AppTheme.dark => const Color(0x14FFFFFF),
+        AppTheme.darkGlass => const Color(0x1AFFFFFF),
         AppTheme.glass => const Color(0x16252030),
         _ => const Color(0x0A000000),
       };
   static Color get track => switch (theme) {
         AppTheme.dark => const Color(0x24FFFFFF),
+        AppTheme.darkGlass => const Color(0x33FFFFFF),
         AppTheme.glass => const Color(0x4AFFFFFF),
         _ => const Color(0x10000000),
       };
@@ -205,11 +252,13 @@ class C {
   // ── 阴影：玻璃主题用带紫调的柔和大扩散，模拟厚度 ──
   static Color get shadow => switch (theme) {
         AppTheme.dark => const Color(0x66000000),
+        AppTheme.darkGlass => const Color(0x73000000),
         AppTheme.glass => const Color(0x1F3B2C52),
         _ => const Color(0x1A000000),
       };
   static Color get artShadow => switch (theme) {
         AppTheme.dark => const Color(0x88000000),
+        AppTheme.darkGlass => const Color(0x99000000),
         AppTheme.glass => const Color(0x243B2C52),
         _ => const Color(0x22000000),
       };
@@ -807,6 +856,7 @@ class AppIcon {
   static const grid = Icons.grid_view_rounded;
   static const list = Icons.view_list_rounded;
   static const back = Icons.arrow_back_rounded;
+  static const nightGlass = Icons.nightlight_round;
   static const star = Icons.star_rounded;
   static const extension = Icons.extension_rounded;
 }

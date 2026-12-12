@@ -205,6 +205,7 @@ class _ScrollFadeState extends State<_ScrollFade> {
       AppTheme.dark => const Color(0xFF2C2C2F),
       // 取内容区顶部实际呈现的色调（极光 + 光晕叠加后的均值）
       AppTheme.glass => const Color(0xFFF8E9F6),
+      AppTheme.darkGlass => const Color(0xFF2B2440),
       AppTheme.light => const Color(0xFFF4F4F7),
     };
     return Stack(
